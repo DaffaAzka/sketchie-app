@@ -20,8 +20,8 @@
             </flux:navlist.group>
 
             <flux:navlist.group :heading="__('Doodles')" class="grid">
-                <flux:navlist.item icon="document-duplicate" :href="route('sketch')"
-                    :current="request()->routeIs('sketch')" wire:navigate>{{ __('Draw Doodles') }}</flux:navlist.item>
+                <flux:navlist.item icon="document-duplicate" :current="request()->routeIs('sketch*')" wire:navigate>
+                    {{ __('Draw Doodles') }}</flux:navlist.item>
                 <flux:navlist.item icon="magnifying-glass" :current="request()->routeIs('roles.*')" wire:navigate>
                     {{ __('Search Doodles') }}</flux:navlist.item>
             </flux:navlist.group>
@@ -134,30 +134,7 @@
 
     @fluxScripts
 
-    <script src="https://unpkg.com/literallycanvas/lib/js/literallycanvas.min.js"></script>
-    @livewireScripts
-    <script>
-        function initLCById(id) {
-            const el = document.getElementById(id);
-            if (!el || !window.LC) return;
-            if (el.dataset.inited === '1') return; // cegah init dua kali
-            el.dataset.inited = '1';
-            if (!el.style.height) el.style.height = '320px'; // pastikan tinggi ada
-            const lc = LC.init(el, {
-                imageURLPrefix: "https://unpkg.com/literallycanvas/lib/img",
-                toolbarPosition: 'bottom',
-                backgroundColor: '#fff'
-            });
-            el._lc = lc;
-        }
 
-        document.addEventListener('livewire:load', () => {
-            document.querySelectorAll('[data-lc-id]').forEach(root => initLCById(root.getAttribute('data-lc-id')));
-        });
-        document.addEventListener('livewire:navigated', () => {
-            document.querySelectorAll('[data-lc-id]').forEach(root => initLCById(root.getAttribute('data-lc-id')));
-        });
-    </script>
 </body>
 
 </html>
