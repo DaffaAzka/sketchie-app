@@ -11,9 +11,17 @@ Route::view('dashboard', 'dashboard')
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
-Route::get('sketch/{username}', function (string $username) {
-    return view('sketch', compact('username'));
-})->middleware(['auth', 'verified'])->name('sketch');
+// Volt::get('sketch/{username}', function (string $username) {
+//     return view('sketch', compact('username'));
+// })->middleware(['auth', 'verified'])->name('sketch');
+
+Route::view('inbox', 'inbox')
+    ->middleware(['auth'])
+    ->name('inbox');
+
+Volt::route('sketch/{username}', 'doodle.form')
+    // ->middleware(['guest'])
+    ->name('sketch');
 
 Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', 'settings/profile');

@@ -3,11 +3,25 @@
 use Livewire\Volt\Component;
 use Illuminate\Support\Facades\Storage;
 use App\Models\Submission;
+use App\Models\Profile;
+use Livewire\Attributes\Layout;
 
-new class extends Component {
+new #[Layout('components.layouts.doodle')] class extends Component {
     public string $username = '';
     public string $content = '';
     public string $drawing = '';
+
+    public ?Profile $user = null;
+
+    public function mount($username)
+    {
+        $this->username = $username;
+        $this->user = Profile::where('username', $username)->firstOrFail();
+
+        if (!$this->user) {
+            abort(404, 'User not found');
+        }
+    }
 
     public function save()
     {
@@ -24,17 +38,32 @@ new class extends Component {
             $imagePath = $fileName;
         }
 
-        Submission::create([]);
+        $kind = 'both';
+        if ($this->content && !$this->drawing) {
+            $kind = 'text';
+        } elseif (!$this->content && $this->drawing) {
+            $kind = 'doodle';
+        }
+
+        Submission::create([
+            'user_id' => $this->user->user->id,
+            'content' => $this->content,
+            'image_url' => $imagePath,
+            'ip_address' => request()->ip(),
+            'is_published' => false,
+            'is_pinned' => false,
+            'kind' => $kind,
+        ]);
 
         $this->reset(['content', 'drawing']);
         session()->flash('success', 'Terkirim!');
     }
 }; ?>
 
-<div class="max-w-xl mx-auto p-6 rounded-xl shadow dark:bg-neutral-900 space-y-4">
-    <h2 class="text-lg font-semibold">Send your message to</h2>
+<div class="lg:min-w-xl max-w-4xl mx-auto p-6 rounded-xl shadow bg-white dark:bg-neutral-900 space-y-4">
+    <h2 class="text-lg font-semibold">Send your message to {{ $this->user->user->name }}</h2>
 
-    <flux:input wire:model label="Content" description="Write your messages to " />
+    <flux:input wire:model="content" label="Content" description="Write your messages to " />
 
     <div class="rounded space-y-2">
         <canvas id="sketchPad" class="border bg-white rounded w-full cursor-crosshair"></canvas>
@@ -43,18 +72,18 @@ new class extends Component {
             Width
             <input id="widthSlider" type="range" min="1" max="12" value="3" class="w-32">
         </label>
+
         <div class="flex items-center gap-3 mt-2 flex-wrap">
             <flux:button type="button" id="btnUndo">Undo</flux:button>
             <flux:button type="button" id="btnClear">Clear</flux:button>
-            <flux:button type="button" id="btnSaveDoodle">Save Doodle</flux:button>
         </div>
     </div>
 
     <input type="hidden" id="drawingInput" wire:model="drawing" />
 
-    <button wire:click="save" class="w-full px-4 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700">
-        Submit
-    </button>
+    <flux:button type="submit" wire:click="save" class="w-full" variant="primary">
+        Send to {{ $this->user->user->name }}
+    </flux:button>
 </div>
 
 <!-- Signature Pad -->
@@ -63,10 +92,20 @@ new class extends Component {
     const canvas = document.getElementById('sketchPad');
     const ctx = canvas.getContext('2d');
 
+    function syncDrawingToHidden() {
+        const hidden = document.getElementById('drawingInput');
+        if (!signaturePad || signaturePad.isEmpty()) {
+            hidden.value = '';
+        } else {
+            hidden.value = signaturePad.toDataURL('image/png');
+        }
+        hidden.dispatchEvent(new Event('input'));
+    }
+
     function resizeCanvas() {
         const ratio = Math.max(window.devicePixelRatio || 1, 1);
-        const cssWidth = canvas.clientWidth; // width dari CSS
-        const cssHeight = canvas.clientHeight || 220; // fallback
+        const cssWidth = canvas.clientWidth;
+        const cssHeight = canvas.clientHeight || 220;
         canvas.width = cssWidth * ratio;
         canvas.height = cssHeight * ratio;
         canvas.style.width = cssWidth + 'px';
@@ -85,44 +124,56 @@ new class extends Component {
             maxWidth: 3,
             penColor: '#111827'
         });
+
+        signaturePad.onEnd = () => {
+            _dataCache = signaturePad.toData();
+            syncDrawingToHidden();
+        };
+
         _dataCache = signaturePad.toData();
     }
 
     document.addEventListener('DOMContentLoaded', initPad);
     window.addEventListener('resize', () => {
-        _dataCache = signaturePad.toData();
+        _dataCache = signaturePad ? signaturePad.toData() : [];
         initPad();
+        // Setelah resize, sinkronkan lagi
+        syncDrawingToHidden();
     });
 
     const widthSlider = document.getElementById('widthSlider');
     widthSlider.addEventListener('input', (e) => {
         const w = parseFloat(e.target.value);
-        signaturePad.minWidth = w;
-        signaturePad.maxWidth = w;
+        if (signaturePad) {
+            signaturePad.minWidth = w;
+            signaturePad.maxWidth = w;
+        }
     });
 
     document.getElementById('btnUndo').addEventListener('click', () => {
+        if (!signaturePad) return;
         const data = signaturePad.toData();
         if (data.length) {
             data.pop();
             signaturePad.fromData(data);
             _dataCache = data;
+            syncDrawingToHidden();
         }
     });
 
     document.getElementById('btnClear').addEventListener('click', () => {
+        if (!signaturePad) return;
         signaturePad.clear();
         _dataCache = [];
-        document.getElementById('drawingInput').value = '';
-        document.getElementById('drawingInput').dispatchEvent(new Event('input'));
+        syncDrawingToHidden();
     });
 
-    document.getElementById('btnSaveDoodle').addEventListener('click', () => {
-        if (!signaturePad.isEmpty()) {
-            const dataUrl = signaturePad.toDataURL('image/png');
-            const hidden = document.getElementById('drawingInput');
-            hidden.value = dataUrl;
-            hidden.dispatchEvent(new Event('input'));
-        }
+    ['pointerup', 'mouseup', 'touchend', 'mouseleave'].forEach(evt => {
+        canvas.addEventListener(evt, () => {
+            if (signaturePad) {
+                _dataCache = signaturePad.toData();
+                syncDrawingToHidden();
+            }
+        }, { passive: true });
     });
 </script>

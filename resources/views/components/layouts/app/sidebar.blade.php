@@ -20,8 +20,9 @@
             </flux:navlist.group>
 
             <flux:navlist.group :heading="__('Doodles')" class="grid">
-                <flux:navlist.item icon="document-duplicate" :current="request()->routeIs('sketch*')" wire:navigate>
-                    {{ __('Draw Doodles') }}</flux:navlist.item>
+                <flux:navlist.item icon="document-duplicate" :href="route('inbox')"
+                    :current="request()->routeIs('inbox*')" wire:navigate>
+                    {{ __('Inbox Doodles') }}</flux:navlist.item>
                 <flux:navlist.item icon="magnifying-glass" :current="request()->routeIs('roles.*')" wire:navigate>
                     {{ __('Search Doodles') }}</flux:navlist.item>
             </flux:navlist.group>
